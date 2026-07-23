@@ -113,4 +113,74 @@ function zipToBase64 (fileName, xml) {
   return zipSingleFile(fileName, xml).toString('base64')
 }
 
-module.exports = { zipSingleFile, zipToBase64, crc32 }
+/**
+ * Lee el primer archivo de un ZIP (el caso de la DIAN: un unico XML dentro).
+ * Localiza la entrada via el directorio central para ser robusto ante
+ * descriptores de datos, y soporta los metodos STORE (0) y DEFLATE (8).
+ *
+ * @param {Buffer} buf  Contenido binario del archivo ZIP.
+ * @returns {{ fileName: string, content: Buffer }}
+ */
+function unzipFirstFile (buf) {
+  if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf)
+
+  // Localizamos el registro de fin del directorio central (EOCD) desde el final.
+  let eocd = -1
+  for (let i = buf.length - 22; i >= 0; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break }
+  }
+  if (eocd < 0) throw new Error('ZIP invalido: no se encontro el EOCD.')
+
+  const totalEntries = buf.readUInt16LE(eocd + 10)
+  if (totalEntries < 1) throw new Error('ZIP vacio: no contiene archivos.')
+  const cdOffset = buf.readUInt32LE(eocd + 16)
+
+  // Primera entrada del directorio central.
+  if (buf.readUInt32LE(cdOffset) !== 0x02014b50) {
+    throw new Error('ZIP invalido: encabezado del directorio central incorrecto.')
+  }
+  const method = buf.readUInt16LE(cdOffset + 10)
+  const compSize = buf.readUInt32LE(cdOffset + 20)
+  const cdNameLen = buf.readUInt16LE(cdOffset + 28)
+  const localOffset = buf.readUInt32LE(cdOffset + 42)
+  const fileName = buf.toString('utf8', cdOffset + 46, cdOffset + 46 + cdNameLen)
+
+  // Encabezado local para ubicar el inicio de los datos comprimidos.
+  if (buf.readUInt32LE(localOffset) !== 0x04034b50) {
+    throw new Error('ZIP invalido: encabezado local incorrecto.')
+  }
+  const localNameLen = buf.readUInt16LE(localOffset + 26)
+  const localExtraLen = buf.readUInt16LE(localOffset + 28)
+  const dataStart = localOffset + 30 + localNameLen + localExtraLen
+  const comp = buf.subarray(dataStart, dataStart + compSize)
+
+  let content
+  if (method === 0) {
+    content = Buffer.from(comp)
+  } else if (method === 8) {
+    content = zlib.inflateRawSync(comp)
+  } else {
+    throw new Error('Metodo de compresion ZIP no soportado: ' + method)
+  }
+  return { fileName, content }
+}
+
+/**
+ * Decodifica un ZIP en base64 y devuelve el contenido del primer archivo
+ * como texto UTF-8 (util para el XML que retorna GetXmlByDocumentKey).
+ *
+ * @param {string} base64  ZIP codificado en base64.
+ * @returns {{ fileName: string, xml: string }}
+ */
+function unzipBase64ToXml (base64) {
+  const { fileName, content } = unzipFirstFile(Buffer.from(base64, 'base64'))
+  return { fileName, xml: content.toString('utf8') }
+}
+
+module.exports = {
+  zipSingleFile,
+  zipToBase64,
+  unzipFirstFile,
+  unzipBase64ToXml,
+  crc32
+}

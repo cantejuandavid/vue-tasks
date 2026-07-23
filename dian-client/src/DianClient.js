@@ -27,7 +27,7 @@ const https = require('https')
 const { URL } = require('url')
 
 const { buildSignedEnvelope, NS } = require('./wsSecurity')
-const { zipToBase64 } = require('./zip')
+const { zipToBase64, unzipBase64ToXml } = require('./zip')
 const { parseDianResponse } = require('./parseResponse')
 
 const ENDPOINTS = {
@@ -103,6 +103,46 @@ class DianClient {
         '<wcf:trackId>' + escapeXml(trackId) + '</wcf:trackId>' +
       '</wcf:GetStatusZip>'
     return this._call('GetStatusZip', body)
+  }
+
+  /**
+   * Recupera el XML de un documento a partir de su clave (CUFE/CUDE).
+   * La DIAN responde con el XML empaquetado en un ZIP y codificado en base64
+   * (campo XmlBase64Bytes); este metodo lo decodifica y devuelve el XML.
+   *
+   * @param {Object} p
+   * @param {string} p.documentKey  Clave del documento (CUFE/CUDE).
+   * @returns {Promise<Object>} Respuesta normalizada con campos extra:
+   *   - xmlFileName : nombre del XML dentro del ZIP.
+   *   - xml         : contenido del XML (string), o null si no vino / fallo.
+   *   - xmlError    : mensaje si el ZIP no se pudo decodificar.
+   */
+  async getXmlByDocumentKey ({ documentKey }) {
+    const body =
+      '<wcf:GetXmlByDocumentKey>' +
+        '<wcf:trackId>' + escapeXml(documentKey) + '</wcf:trackId>' +
+      '</wcf:GetXmlByDocumentKey>'
+    const res = await this._call('GetXmlByDocumentKey', body)
+
+    if (res.ok && res.xmlBase64Bytes) {
+      try {
+        const { fileName, xml } = unzipBase64ToXml(res.xmlBase64Bytes)
+        res.xmlFileName = fileName
+        res.xml = xml
+      } catch (e) {
+        // Algunos ambientes devuelven el XML en base64 sin empaquetar en ZIP.
+        try {
+          res.xml = Buffer.from(res.xmlBase64Bytes, 'base64').toString('utf8')
+          res.xmlFileName = null
+        } catch (_) {
+          res.xml = null
+          res.xmlError = e.message
+        }
+      }
+    } else {
+      res.xml = null
+    }
+    return res
   }
 
   // ---- internos -----------------------------------------------------------

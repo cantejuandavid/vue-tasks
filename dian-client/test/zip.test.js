@@ -12,7 +12,7 @@ const path = require('path')
 const { execSync } = require('child_process')
 const zlib = require('zlib')
 
-const { zipSingleFile, crc32 } = require('../src/zip')
+const { zipSingleFile, unzipFirstFile, unzipBase64ToXml, zipToBase64, crc32 } = require('../src/zip')
 
 function test (name, fn) {
   try {
@@ -70,6 +70,26 @@ test('unzip del sistema puede extraerlo (si esta disponible)', () => {
   assert.ok(listed.includes('doc.xml'), 'unzip lista el archivo interno')
   const content = execSync('unzip -p ' + zipPath, { encoding: 'utf8' })
   assert.strictEqual(content, original, 'unzip extrae el contenido correcto')
+})
+
+test('ida y vuelta: unzipFirstFile recupera el contenido y el nombre', () => {
+  const original = '<Invoice xmlns="urn:oasis"><cbc:ID>FA-900</cbc:ID></Invoice>'
+  const buf = zipSingleFile('fEA900.xml', original)
+  const { fileName, content } = unzipFirstFile(buf)
+  assert.strictEqual(fileName, 'fEA900.xml')
+  assert.strictEqual(content.toString('utf8'), original)
+})
+
+test('unzipBase64ToXml decodifica el ZIP en base64 (caso GetXmlByDocumentKey)', () => {
+  const original = '<AttachedDocument><cbc:ID>1</cbc:ID></AttachedDocument>'
+  const b64 = zipToBase64('doc.xml', original)
+  const { fileName, xml } = unzipBase64ToXml(b64)
+  assert.strictEqual(fileName, 'doc.xml')
+  assert.strictEqual(xml, original)
+})
+
+test('unzipFirstFile falla claro ante datos que no son ZIP', () => {
+  assert.throws(() => unzipFirstFile(Buffer.from('esto no es un zip')), /ZIP invalido/)
 })
 
 if (!process.exitCode) console.log('\nTodas las pruebas pasaron.')

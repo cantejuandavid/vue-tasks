@@ -2,7 +2,7 @@
 
 const { DianClient } = require('./DianClient')
 const { buildSignedEnvelope } = require('./wsSecurity')
-const { zipSingleFile, zipToBase64 } = require('./zip')
+const { zipSingleFile, zipToBase64, unzipFirstFile, unzipBase64ToXml } = require('./zip')
 const { parseDianResponse } = require('./parseResponse')
 
 module.exports = {
@@ -10,5 +10,7 @@ module.exports = {
   buildSignedEnvelope,
   zipSingleFile,
   zipToBase64,
+  unzipFirstFile,
+  unzipBase64ToXml,
   parseDianResponse
 }

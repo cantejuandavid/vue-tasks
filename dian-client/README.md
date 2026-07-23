@@ -33,6 +33,7 @@ Operaciones expuestas por el cliente:
 | `sendBillAsync()`     | `SendBillAsync`      | Envío asíncrono (devuelve TrackId/ZipKey)   |
 | `getStatus()`         | `GetStatus`          | Consulta de estado por CUFE/CUDE            |
 | `getStatusZip()`      | `GetStatusZip`       | Estado + ApplicationResponse (ZIP base64)   |
+| `getXmlByDocumentKey()` | `GetXmlByDocumentKey` | Descarga el XML de un documento por su clave |
 
 ## Instalación
 
@@ -101,7 +102,27 @@ DIAN_XML=factura-firmada.xml DIAN_TEST_SET_ID=<id> DIAN_FILENAME=fAB00000001.zip
 # Consulta de estado
 DIAN_KEY_PEM=key.pem DIAN_CERT_PEM=cert.pem DIAN_TRACK_ID=<cufe> \
   node examples/getStatus.js
+
+# Descargar el XML de un documento por su clave (CUFE/CUDE)
+DIAN_KEY_PEM=key.pem DIAN_CERT_PEM=cert.pem DIAN_DOC_KEY=<cufe> \
+  node examples/getXmlByDocumentKey.js salida.xml
 ```
+
+### GetXmlByDocumentKey
+
+La DIAN devuelve el XML del documento **empaquetado en un ZIP y en base64**
+(campo `XmlBase64Bytes`). El método lo decodifica automáticamente y añade a la
+respuesta:
+
+```js
+const res = await client.getXmlByDocumentKey({ documentKey: '<cufe>' })
+res.xmlFileName  // nombre del XML dentro del ZIP
+res.xml          // contenido del XML como string (null si no vino / falló)
+res.xmlError     // mensaje si el ZIP no se pudo decodificar
+```
+
+Si algún ambiente devuelve el XML en base64 **sin** empaquetar en ZIP, el método
+lo detecta y lo decodifica igual (con `xmlFileName = null`).
 
 ## Estructura
 
@@ -115,7 +136,8 @@ dian-client/
 │   └── parseResponse.js   # parseo de la respuesta SOAP
 ├── examples/
 │   ├── sendTestSetAsync.js
-│   └── getStatus.js
+│   ├── getStatus.js
+│   └── getXmlByDocumentKey.js
 └── test/
     └── zip.test.js        # prueba local del ZIP (sin red ni certificado)
 ```
