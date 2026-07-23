@@ -1,0 +1,22 @@
+{
+  "name": "dian-client",
+  "version": "0.1.0",
+  "description": "Cliente Node.js para los servicios SOAP de facturacion electronica de la DIAN (WcfDianCustomerServices)",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node test/zip.test.js"
+  },
+  "keywords": [
+    "dian",
+    "facturacion-electronica",
+    "colombia",
+    "soap",
+    "ubl",
+    "ws-security"
+  ],
+  "author": "Juan David <cantejuandavid@gmail.com>",
+  "license": "MIT",
+  "dependencies": {
+    "xml-crypto": "^6.0.0"
+  }
+}
